@@ -77,7 +77,10 @@ strip_boot_hook() {
 	if grep -qF "mnt/secure/etc/rcS" /etc/init.d/usb 2>/dev/null; then
 		root_rw
 		grep -v -e "mnt/secure/etc/rcS" -e "^# pbjb services" /etc/init.d/usb > /tmp/_usb.tmp 2>/dev/null
-		cp -f /tmp/_usb.tmp /etc/init.d/usb 2>/dev/null || true
+		# cat preserves the destination inode/mode; cp -f may replace it 0644,
+		# which makes the vendor rcS skip the script entirely ([ -x ... ]).
+		cat /tmp/_usb.tmp > /etc/init.d/usb 2>/dev/null || true
+		chmod 755 /etc/init.d/usb 2>/dev/null || true
 		rm -f /tmp/_usb.tmp
 		root_ro
 	fi
@@ -96,6 +99,7 @@ install_boot_hook() {
 # pbjb services
 ( i=0; while [ $i -lt 90 ] && [ ! -f /mnt/secure/etc/rcS ]; do grep -q " /mnt/secure " /proc/mounts || mount /dev/mmcblk0p6 /mnt/secure 2>/dev/null; sleep 1; i=$(expr $i + 1); done; [ -f /mnt/secure/etc/rcS ] && /bin/sh /mnt/secure/etc/rcS >>/mnt/secure/hook.log 2>&1 ) &
 HOOK
+	chmod 755 /etc/init.d/usb 2>/dev/null || true
 	root_ro
 }
 
