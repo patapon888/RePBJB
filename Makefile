@@ -145,7 +145,7 @@ svc/bin/suspendd: suspendd.c
 
 Services.app: FORCE
 	cat services-installer.sh | sed "s/PKGVER=.*/PKGVER=$(ver)/" > Services.app
-	tar --owner=0 --group=0 -cvzf - su -C svc . | tee Services.tgz >> Services.app
+	tar --owner=0 --group=0 -cvzf - -C svc . | tee Services.tgz >> Services.app
 	#tar cvf test.tar -C svc .
 
 svc: $(svcbins)

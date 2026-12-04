@@ -48,22 +48,28 @@ From this directory:
 ./install-b300.sh
 ```
 
-This is equivalent to:
+This runs the two stages separately, like original pbjb:
 
 ```console
+cat Jailbreak.app | ssh root@192.168.205.1 \
+    'cat > /tmp/jb.app && sh /tmp/jb.app --install-root'
 cat Services.app | ssh root@192.168.205.1 \
     'cat > /tmp/pbjb.app && sh /tmp/pbjb.app --b300'
 ```
 
+`Jailbreak.app` installs only the SUID helper (`/bin/pbjbsu`, with
+`/mnt/secure/su` a symlink to it). `Services.app` installs only the daemons,
+settings menu and boot hook, and refuses to run until the helper exists.
+
 The installer:
 
 - extracts pbjb to `/mnt/secure`
-- installs pbjb's `su` as `/bin/pbjbsu` (SUID root) and makes
-  `/mnt/secure/su` a symlink to it. It is deliberately **not** installed as a
-  real file on `/mnt/secure`: on B300/6.10 that partition has no immutable flag
-  and SUID bits there do not survive.
-- keeps the stock busybox `su` available at `/bin/su` (some firmware scripts
-  call plain `su`; pbjb's helper must not shadow it).
+`Services.app` expects the root helper from stage 1. `Jailbreak.app` installs
+pbjb's `su` as `/bin/pbjbsu` (SUID root) and makes `/mnt/secure/su` a symlink
+to it. It is deliberately **not** installed as a real file on `/mnt/secure`:
+on B300/6.10 that partition has no immutable flag and SUID bits there do not
+survive. The stock busybox `su` stays available at `/bin/su`; pbjb's helper
+does not shadow it.
 - remounts `/` read-write only while writing `/bin/pbjbsu` and the boot hook
 - adds a boot hook to `/etc/init.d/usb`
 - keeps existing `/mnt/secure/etc/passwd`, `*.conf`, firewall and the ECDSA

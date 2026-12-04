@@ -12,6 +12,11 @@ for _a in "$@"; do
 done
 [ -d /config/usb_gadget ] && B300=1
 
+if [ $B300 = 1 ] && [ ! -x /mnt/secure/su ] && [ ! -x /bin/pbjbsu ]; then
+	echo "ERROR: run Jailbreak.app --install-root first (installs /bin/pbjbsu)." >&2
+	exit 1
+fi
+
 install_log=/mnt/ext1/pbjb_install_log.txt
 if [ $B300 = 0 ]; then
 	exec 1<&-
@@ -107,50 +112,12 @@ remove_boot_hook() {
 	strip_boot_hook
 }
 
-install_su() {
-	if [ $B300 = 1 ]; then
-		# B300/6.10: /mnt/secure is remounted without SUID semantics and has
-		# no immutable flag, so a SUID file there loses its bits. The real
-		# binary lives on /bin; /mnt/secure/su is only a symlink to it.
-		[ -e /mnt/secure/su ] || [ -L /mnt/secure/su ] || return 0
-		root_rw
-		rm -f /bin/pbjbsu
-		if cp -f /mnt/secure/su /bin/pbjbsu 2>/dev/null; then
-			chown 0:0 /bin/pbjbsu
-			chmod 4755 /bin/pbjbsu
-		fi
-		rm -f /mnt/secure/su
-		ln -sf /bin/pbjbsu /mnt/secure/su
-		# Keep the stock busybox su at /bin/su (the monitor and some
-		# firmware scripts call plain 'su'); pbjb's helper is separate.
-		if [ ! -e /bin/su ] && [ ! -L /bin/su ]; then
-			ln -sf /bin/busybox /bin/su
-		fi
-		sync
-		root_ro
-		if [ ! -x /bin/pbjbsu ]; then
-			say 3 "" "Failed to install su on /bin" "OK"
-			return 1
-		fi
-	else
-		[ -e /mnt/secure/su ] || return 0
-		chown 0:0 /mnt/secure/su
-		chmod 4755 /mnt/secure/su
-		chattr +i /mnt/secure/su 2>/dev/null || true
-	fi
-}
 
 uninstall() {
 	remove_bind
 	remove_boot_hook
 	chattr -i /mnt/secure/runonce/*.sh 2>/dev/null || true
 	rm -rf /mnt/secure/runonce/*.sh /mnt/secure/bin /mnt/secure/etc /mnt/secure/lib /mnt/secure/.pkgver
-	rm -f /mnt/secure/su
-	if [ $B300 = 1 ]; then
-		root_rw
-		rm -f /bin/pbjbsu
-		root_ro
-	fi
 	rm -f $settings
 	mv -f $settings.old $settings 2>/dev/null || true
 
@@ -224,7 +191,6 @@ chattr -i /mnt/secure/init.d/* 2>/dev/null || true
 rm -rf /mnt/secure/init.d 2>/dev/null || true
 rm -f /mnt/secure/rcS 2>/dev/null || true
 rm -f /mnt/secure/.pkgver
-rm -f /mnt/secure/su
 rm -rf /mnt/secure/etc /mnt/secure/bin /mnt/secure/lib
 
 echo "Extracting"
@@ -237,7 +203,6 @@ if [ $? != 0 ]; then
 fi
 
 restore_config
-install_su
 echo $PKGVER > /mnt/secure/.pkgver
 
 if [ $B300 = 1 ]; then
