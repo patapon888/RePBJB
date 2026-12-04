@@ -7,7 +7,9 @@ PORTS=""
 if [ -d /config/usb_gadget ]; then
 	# B300: the stock developer-mode dropbear owns port 22 on usb0 and allows
 	# "none" authentication. Replace it with pbjb's dropbear on 22/2221.
-	killall dropbear 2>/dev/null
+	# Leave KOReader's own dropbear (port 2222) alone as a fallback.
+	pkill -f '^/sbin/dropbear' 2>/dev/null
+	pkill -f '^/mnt/secure/bin/dropbear -p 22' 2>/dev/null
 	sleep 1
 	PORTS="-p 22 -p 2221"
 fi

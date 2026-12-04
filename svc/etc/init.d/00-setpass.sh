@@ -1,6 +1,8 @@
 #!/bin/sh
+export PATH=/mnt/secure/bin:/sbin:/usr/sbin:$PATH
 if [ -e /mnt/ext1/rootpassword.txt ]; then
-	password="$(cut -c 10- < /mnt/ext1/rootpassword.txt)"
+	# The settings editor appends a blank line and a #crc; use line 1 only.
+	password="$(head -1 /mnt/ext1/rootpassword.txt | cut -c 10-)"
 	if [ "$password" == "(keep unchanged)" ]; then
 		if ! [ -e /mnt/secure/etc/passwd ]; then
 			password=$RANDOM

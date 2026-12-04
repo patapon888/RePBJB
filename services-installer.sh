@@ -44,6 +44,7 @@ remove_bind() {
 
 bk=/var/tmp/backup_etc
 backup_config() {
+	rm -rf /var/tmp/backup_etc
 	mkdir -p /var/tmp/backup_etc
 	cp -af /mnt/secure/etc/firewall $bk 2>/dev/null || true
 	cp -af /mnt/secure/etc/*passwd $bk 2>/dev/null || true
@@ -71,31 +72,35 @@ root_ro() {
 	mount -o remount,ro / 2>/dev/null || true
 }
 
+strip_boot_hook() {
+	[ -f /etc/init.d/usb ] || return 0
+	if grep -qF "mnt/secure/etc/rcS" /etc/init.d/usb 2>/dev/null; then
+		root_rw
+		grep -v -e "mnt/secure/etc/rcS" -e "^# pbjb services" /etc/init.d/usb > /tmp/_usb.tmp 2>/dev/null
+		cp -f /tmp/_usb.tmp /etc/init.d/usb 2>/dev/null || true
+		rm -f /tmp/_usb.tmp
+		root_ro
+	fi
+}
+
 install_boot_hook() {
 	# B300: /mnt/secure/runonce/*.sh is deleted by monitor at boot because
 	# chattr is not supported on this ext2 mount. Hook /etc/init.d/usb.
+	# /mnt/secure can be mounted after this script runs, so the hook waits
+	# for (and tries to mount) p6 before starting rcS.
 	[ -f /etc/init.d/usb ] || return 0
-	if grep -qF "mnt/secure/etc/rcS" /etc/init.d/usb 2>/dev/null; then
-		return 0
-	fi
+	strip_boot_hook
 	root_rw
 	cat >> /etc/init.d/usb <<'HOOK'
 
 # pbjb services
-[ -f /mnt/secure/etc/rcS ] && ( /bin/sh /mnt/secure/etc/rcS >>/mnt/secure/hook.log 2>&1 ) &
+( i=0; while [ $i -lt 90 ] && [ ! -f /mnt/secure/etc/rcS ]; do grep -q " /mnt/secure " /proc/mounts || mount /dev/mmcblk0p6 /mnt/secure 2>/dev/null; sleep 1; i=$(expr $i + 1); done; [ -f /mnt/secure/etc/rcS ] && /bin/sh /mnt/secure/etc/rcS >>/mnt/secure/hook.log 2>&1 ) &
 HOOK
 	root_ro
 }
 
 remove_boot_hook() {
-	[ -f /etc/init.d/usb ] || return 0
-	if grep -qF "mnt/secure/etc/rcS" /etc/init.d/usb 2>/dev/null; then
-		root_rw
-		grep -v "mnt/secure/etc/rcS" /etc/init.d/usb > /tmp/_usb.tmp 2>/dev/null
-		cp -f /tmp/_usb.tmp /etc/init.d/usb 2>/dev/null || true
-		rm -f /tmp/_usb.tmp
-		root_ro
-	fi
+	strip_boot_hook
 }
 
 install_su() {
@@ -240,8 +245,19 @@ else
 fi
 
 if [ ! -e /mnt/secure/etc/passwd ]; then
-	PW=$RANDOM
-	echo -n password=$PW > /mnt/ext1/rootpassword.txt
+	# Keep the existing password across uninstall/reinstall (rootpassword.txt
+	# line 1 is "password=..."; later lines are the settings checksum).
+	if [ -s /mnt/ext1/rootpassword.txt ]; then
+		PW="$(head -1 /mnt/ext1/rootpassword.txt | cut -c 10-)"
+		if [ -n "$PW" ] && [ "$PW" != "(keep unchanged)" ]; then
+			echo -n "$PW" > /mnt/secure/etc/passwd
+		fi
+	fi
+	if [ ! -e /mnt/secure/etc/passwd ]; then
+		PW=$RANDOM
+		echo -n password=$PW > /mnt/ext1/rootpassword.txt
+		echo -n "$PW" > /mnt/secure/etc/passwd
+	fi
 fi
 
 if [ $B300 = 1 ]; then
