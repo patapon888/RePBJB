@@ -203,7 +203,6 @@ else
 	fi
 fi
 
-echo $PKGVER > /mnt/secure/.pkgver
 mkdir -p /mnt/ext1/public_html 2>/dev/null || true
 echo "*.html files are served from here if 'HTTP server' option is enabled. dynamic pages can be served by *.cgi scripts." > /mnt/ext1/public_html/index.html
 mkdir -p /mnt/ext1/public 2>/dev/null || true
@@ -336,6 +335,13 @@ for n in /mnt/secure/etc/init.d/*.sh; do
 _EOF
 done
 echo "]" >> $rootset
+
+# Original pbjb wrote this early, then rm -f'd it before extraction and never
+# rewrote it. Write it again as the last step, after all removal is done.
+if ! echo $PKGVER > /mnt/secure/.pkgver 2>/dev/null; then
+	say 3 "" "Failed to write /mnt/secure/.pkgver" "OK"
+fi
+chmod 644 /mnt/secure/.pkgver 2>/dev/null || true
 
 sync
 if [ $B300 = 1 ]; then
