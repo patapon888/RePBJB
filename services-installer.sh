@@ -1,6 +1,6 @@
 #!/mnt/secure/su /bin/sh
 export PATH=/sbin:/usr/sbin:$PATH
-PKGVER=v8
+PKGVER=v9
 
 # B300 (SUN8IW15, kernel 4.9) exposes configfs at /config and runs this file
 # non-interactively over the developer-mode SSH connection.

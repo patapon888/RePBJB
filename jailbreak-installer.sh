@@ -1,5 +1,5 @@
 #!/bin/sh
-PKGVER=v8
+PKGVER=v9
 
 # B300 (SUN8IW15, kernel 4.9) exposes configfs at /config and uses iv2sh
 # WriteConfig instead of Dirty COW (CVE-2025-1424).
