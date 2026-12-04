@@ -1,5 +1,8 @@
 #!/bin/sh
 ##SSH server
+# dropbear needs a real PTY for interactive sessions
+mkdir -p /dev/pts
+grep -q " /dev/pts " /proc/mounts 2>/dev/null || mount -t devpts devpts /dev/pts -o mode=0622 2>/dev/null
 PORTS=""
 if [ -d /config/usb_gadget ]; then
 	# B300: the stock developer-mode dropbear owns port 22 on usb0 and allows

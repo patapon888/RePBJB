@@ -76,10 +76,11 @@ Reboot once more.
 - SSH: **port 22 and 2221**, user `root`, password from
   `/mnt/ext1/rootpassword.txt` (a random one is generated if the file does not
   exist). Password changes are done from the reader's *Rooted device settings*.
-- The server uses an **ECDSA host key**, so modern OpenSSH clients connect
-  without `-o HostKeyAlgorithms=ssh-rsa`:
-  `ssh root@<device-ip>`
-- `sftp`/`scp` work; home is `/mnt/secure`.
+- SSH is **dropbear 2024.85** with pbjb's `-Y` master password and `-H`
+  forced-home patches, so all the old flags (`-B -Y -H`) are available and
+  PTY, `sftp` and `scp` work. Modern clients negotiate the **ECDSA host key**
+  without `-o HostKeyAlgorithms=ssh-rsa`: `ssh root@<device-ip>`
+- Home is `/mnt/secure`.
 - Services: SMB (445/139), FTP (21), HTTP/WebDAV (80), plus the usual
   pbjb tools in `/mnt/secure/bin`.
 
@@ -115,6 +116,15 @@ B288 still uses the original two-app flow:
 3. Open `Services.app` to install services.
 
 ## Building
+
+The SSH binary is built separately (dropbear 2024.85 + `patches/dropbear-2024.85-pbjb.patch`):
+
+```console
+./build-dropbear.sh
+```
+
+This needs the ARM musl toolchain below in `$PATH`; it replaces
+`svc/bin/dropbear` with a static build.
 
 This tree uses both the PocketBook SDK for dynamic linking and a static musl
 libc cross compiler for critical services (ssh and smb).

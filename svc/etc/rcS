@@ -1,5 +1,8 @@
 #!/bin/sh
 export PATH=/mnt/secure/bin:/sbin:/usr/sbin:$PATH
+# devtmpfs does not create /dev/pts; the vendor mount fails silently.
+mkdir -p /dev/pts
+grep -q " /dev/pts " /proc/mounts 2>/dev/null || mount -t devpts devpts /dev/pts -o mode=0622 2>/dev/null
 chmod 755 /mnt/secure
 sleep 2
 # safety escape

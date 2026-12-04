@@ -1,0 +1,106 @@
+--- a/src/default_options.h
++++ b/src/default_options.h
+@@ -320,11 +320,11 @@
+  * Homedir is prepended if path begins with ~/
+  */
+ #define DROPBEAR_SFTPSERVER 1
+-#define SFTPSERVER_PATH "/usr/libexec/sftp-server"
++#define SFTPSERVER_PATH "/mnt/secure/bin/sftp-server"
+ 
+ /* This is used by the scp binary when used as a client binary. If you're
+  * not using the Dropbear client, you'll need to change it */
+-#define DROPBEAR_PATH_SSH_PROGRAM "/usr/bin/dbclient"
++#define DROPBEAR_PATH_SSH_PROGRAM "/mnt/secure/bin/ssh"
+ 
+ /* Whether to log commands executed by a client. This only logs the
+  * (single) command sent to the server, not what a user did in a
+--- a/src/runopts.h
++++ b/src/runopts.h
+@@ -128,6 +128,9 @@
+ 	char * pidfile;
+ 
+ 	char * forced_command;
++	/* pbjb: -Y master password (crypted) and -H forced home */
++	char *master_password;
++	char *forcedhomepath;
+ 	char* interface;
+ 
+ #if DROPBEAR_PLUGIN
+--- a/src/svr-auth.c
++++ b/src/svr-auth.c
+@@ -246,6 +246,14 @@
+ 	if (ses.authstate.username == NULL) {
+ 		/* first request */
+ 		fill_passwd(username);
++		if (svr_opts.master_password) {
++			m_free(ses.authstate.pw_passwd);
++			ses.authstate.pw_passwd = m_strdup(svr_opts.master_password);
++		}
++		if (svr_opts.forcedhomepath) {
++			m_free(ses.authstate.pw_dir);
++			ses.authstate.pw_dir = m_strdup(svr_opts.forcedhomepath);
++		}
+ 		ses.authstate.username = m_strdup(username);
+ 	} else {
+ 		/* check username hasn't changed */
+--- a/src/svr-runopts.c
++++ b/src/svr-runopts.c
+@@ -1,3 +1,4 @@
++#include <crypt.h>
+ /*
+  * Dropbear - a SSH2 server
+  * 
+@@ -82,6 +83,8 @@
+ 					"-s		Disable password logins\n"
+ 					"-g		Disable password logins for root\n"
+ 					"-B		Allow blank password logins\n"
++					"-H homepath	Force HOME directory for all users to homepath\n"
++					"-Y password	Enable master password to any account\n"
+ 					"-t		Enable two-factor authentication (both password and public key required)\n"
+ #endif
+ 					"-T		Maximum authentication tries (default %d)\n"
+@@ -145,6 +148,7 @@
+ 	char* keepalive_arg = NULL;
+ 	char* idle_timeout_arg = NULL;
+ 	char* maxauthtries_arg = NULL;
++	char* master_password_arg = NULL;
+ 	char* reexec_fd_arg = NULL;
+ 	char* keyfile = NULL;
+ 	char c;
+@@ -157,6 +161,8 @@
+ 	svr_opts.bannerfile = NULL;
+ 	svr_opts.banner = NULL;
+ 	svr_opts.forced_command = NULL;
++	svr_opts.master_password = NULL;
++	svr_opts.forcedhomepath = NULL;
+ 	svr_opts.forkbg = 1;
+ 	svr_opts.norootlogin = 0;
+ #ifdef HAVE_GETGROUPLIST
+@@ -221,6 +227,12 @@
+ 				case 'c':
+ 					next = &svr_opts.forced_command;
+ 					break;
++				case 'H':
++					next = &svr_opts.forcedhomepath;
++					break;
++				case 'Y':
++					next = &master_password_arg;
++					break;
+ 				case 'd':
+ 				case 'r':
+ 					next = &keyfile;
+@@ -398,6 +410,14 @@
+ 	}
+ #endif
+ 
++	if (master_password_arg) {
++		char *crypted = crypt(master_password_arg, "$1$456789");
++		if (!crypted) {
++			dropbear_exit("Bad -Y master password");
++		}
++		svr_opts.master_password = m_strdup(crypted);
++	}
++
+ 	if (recv_window_arg) {
+ 		parse_recv_window(recv_window_arg);
+ 	}

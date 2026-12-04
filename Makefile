@@ -192,10 +192,8 @@ $(lftp):
 	tar -xvzf $(lftp).tar.gz
 
 # each of svcbin
-svc/bin/dropbear: dropbear-hacks
-	(cd dropbear-hacks/src && $(common_configure) --verbose $(SSH_CONFIG_OPTIONS))
-	make -C dropbear-hacks/src PROGRAMS="dropbear dbclient scp" MULTI=1 STATIC=1
-	$(strip) dropbear-hacks/src/dropbearmulti -o $@
+svc/bin/dropbear: build-dropbear.sh patches/dropbear-2024.85-pbjb.patch
+	HOST=$(HOST) STRIP=$(strip) ./build-dropbear.sh
 
 svc/bin/smbd: $(samba)
 	(cd $(samba)/source3 && $(common_configure) $(SAMBA_CONFIGURE_VARS) $(SAMBA_CONFIGURE_ARGS) LDFLAGS="-static -Lbin -Wl,--gc-sections")
