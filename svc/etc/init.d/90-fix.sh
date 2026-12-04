@@ -1,13 +1,19 @@
 #!/bin/sh
 ##Suspend integration
 
-umount /ebrmain/bin/netagent
-umount /var/tmp/netagent.orig
+# On B300, netagent lives in cramfs; on B288 it's directly in /ebrmain/bin
+if [ -d /config/usb_gadget ]; then
+	NETAGENT=/ebrmain/cramfs/bin/netagent
+else
+	NETAGENT=/ebrmain/bin/netagent
+fi
+umount "$NETAGENT" 2>/dev/null || true
+umount /var/tmp/netagent.orig 2>/dev/null || true
 touch /var/tmp/netagent.orig
-mount -o bind /ebrmain/bin/netagent /var/tmp/netagent.orig
-mount -o bind /mnt/secure/bin/netagent /ebrmain/bin/netagent
+mount -o bind "$NETAGENT" /var/tmp/netagent.orig
+mount -o bind /mnt/secure/bin/netagent "$NETAGENT"
 
-function monitor() {
+monitor() {
 while true; do
 	sleep 30
 	if ! [ -e /var/tmp/disconnect_pending ]; then

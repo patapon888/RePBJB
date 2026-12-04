@@ -8,7 +8,15 @@ if [ $kc -gt 10 ]; then
 	exit
 fi
 export PATH=/mnt/secure/bin:/sbin:/usr/sbin:$PATH
-. /mnt/ext1/system/config/rootsettings.cfg
+# Wait for /mnt/ext1 (mounted by pocketbook app, after /etc/init.d/usb)
+i=0
+while [ $i -lt 30 ] && ! grep -q " /mnt/ext1 " /proc/mounts; do
+	sleep 1
+	i=$(expr $i + 1)
+done
+if [ -f /mnt/ext1/system/config/rootsettings.cfg ]; then
+	. /mnt/ext1/system/config/rootsettings.cfg
+fi
 for f in /mnt/ext1/system/init.d/*.sh /mnt/secure/etc/init.d/*.sh; do
         n=${f##*/}
         bn=${n:3}

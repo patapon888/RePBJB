@@ -3,12 +3,14 @@ cc=$(HOST)-cc
 cc5=arm-obreey-linux-gnueabi-gcc
 cxx5=arm-obreey-linux-gnueabi-g++
 strip=$(HOST)-strip
-ver=$(shell git describe --tags)
+ver=$(shell git describe --tags 2>/dev/null || echo v8)
 
 # These are made by the cross compiler
 svcbins=svc/bin/dropbear svc/bin/smbd svc/bin/ntlmhash svc/bin/proftpd svc/bin/iptables svc/bin/rsync svc/bin/lighttpd svc/bin/sftp-server svc/bin/htop svc/bin/powertop svc/bin/nano svc/bin/lftp
 
 mods=svc/etc/mod/3.10.65+
+mods_b300=svc/etc/mod/4.9.56+
+kernel_b300=../kernel-b300
 proftpd=proftpd-1.3.5e
 iptables=iptables-1.8.3
 samba=samba-3.6.25
@@ -98,8 +100,8 @@ RSYNC_CONFIGURE_ARGS=\
 
 # When running just "make", package the .app files and .zip release, don't bother to track dependencies for shell sript stuff.
 all: pbjb-$(ver).zip
-pbjb-$(ver).zip: Jailbreak.app Services.app
-	zip pbjb-$(ver).zip *.app
+pbjb-$(ver).zip: Jailbreak.app Services.app install-b300.sh
+	zip pbjb-$(ver).zip *.app install-b300.sh
 purge: clean
 	rm -rf $(proftpd) $(samba) $(iptables) $(proftpd).tar.gz $(samba).tar.gz $(iptables).tar.bz2
 clean:
@@ -119,6 +121,15 @@ $(mods):
 	cd linux-pine64 && ./sortmods.sh
 	mkdir -p $(mods)
 	cp -R linux-pine64/mod/* $(mods)
+
+# B300 kernel modules (SUN8IW15P1, 4.9.56+, 700k3_defconfig).
+# The tree is expected at ../kernel-b300. Prebuilt modules are kept in svc/etc/mod/4.9.56+.
+modules-b300:
+	make -j`nproc` -C $(kernel_b300) ARCH=arm CROSS_COMPILE=arm-linux-gnueabihf- modules
+	cd $(kernel_b300) && ./sortmods.sh
+	rm -rf $(mods_b300)
+	mkdir -p $(mods_b300)
+	cp -R $(kernel_b300)/mod/* $(mods_b300)
 su: su.c
 	$(cc) -s -static $< -o $@
 jailbreak: jailbreak.c
@@ -132,9 +143,9 @@ ctest.app: ctest.c
 svc/bin/suspendd: suspendd.c
 	$(cc5) -s -linkview -Wall $< -o $@
 
-Services.app: $(mods) FORCE svc
+Services.app: FORCE
 	cat services-installer.sh | sed "s/PKGVER=.*/PKGVER=$(ver)/" > Services.app
-	tar --owner=0 --group=0 -cvzf - -C svc . | tee Services.tgz >> Services.app
+	tar --owner=0 --group=0 -cvzf - su -C svc . | tee Services.tgz >> Services.app
 	#tar cvf test.tar -C svc .
 
 svc: $(svcbins)

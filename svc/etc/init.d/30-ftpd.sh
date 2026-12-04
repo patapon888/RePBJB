@@ -1,3 +1,3 @@
 #!/bin/sh
 ##FTP server
-proftpd
+proftpd 2>/dev/null || true
